@@ -5,211 +5,274 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Quick Timestamp</title>
   <style>
-    /* Mobile-first clean UI */
-    :root{
-      --bg:#f7f7f8;
-      --panel:#ffffff;
-      --muted:#6b6b6b;
-      --accent:#0a84ff;
-      --danger:#ff3b30;
-      --radius:14px;
-    }
-    html,body{
-      height:100%;
-      margin:0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial;
-      background:var(--bg);
-      color:#111;
-      -webkit-tap-highlight-color: rgba(0,0,0,0.08);
-    }
-    .app{
-      min-height:100%;
-      display:flex;
-      flex-direction:column;
-      gap:14px;
-      padding:16px;
-      box-sizing:border-box;
+    :root {
+      --bg: #f7f7f8;
+      --panel: #ffffff;
+      --muted: #6b6b6b;
+      --accent: #0a84ff;
+      --danger: #ff3b30;
+      --radius: 14px;
+      --text: #111;
     }
 
-    header{
-      display:flex;
-      align-items:center;
-      justify-content:space-between;
-      gap:12px;
+    html.dark {
+      --bg: #1c1c1e;
+      --panel: #2c2c2e;
+      --muted: #a1a1a1;
+      --accent: #0a84ff;
+      --danger: #ff453a;
+      --text: #f2f2f2;
     }
-    h1{
-      font-size:18px;
-      margin:0;
-      font-weight:600;
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-tap-highlight-color: rgba(0,0,0,0.08);
     }
-    .subtitle{
-      font-size:13px;
-      color:var(--muted);
-      margin-top:4px;
+
+    .app {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+    }
+
+    h1 {
+      font-size: 18px;
+      margin: 0;
+      font-weight: 600;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
     }
 
     .big-button {
-      width:100%;
-      padding:18px;
-      font-size:20px;
-      font-weight:700;
-      border-radius:12px;
-      border:0;
-      background:linear-gradient(180deg,var(--accent), #006ce6);
-      color:white;
-      box-shadow:0 6px 18px rgba(10,132,255,0.18);
-      touch-action:manipulation;
-    }
-    .controls{
-      display:flex;
-      gap:10px;
-      margin-top:6px;
-    }
-    .btn{
-      flex:1;
-      padding:10px 12px;
-      font-size:15px;
-      border-radius:10px;
-      border:0;
-      background:var(--panel);
-      box-shadow:0 1px 0 rgba(0,0,0,0.04);
-    }
-    .btn.secondary{
-      background:transparent;
-      border:1px solid rgba(0,0,0,0.06);
-    }
-    .btn.danger{
-      color:white;
-      background:var(--danger);
+      width: 100%;
+      padding: 18px;
+      font-size: 20px;
+      font-weight: 700;
+      border-radius: 12px;
+      border: 0;
+      background: linear-gradient(180deg, var(--accent), #006ce6);
+      color: white;
+      box-shadow: 0 6px 18px rgba(10,132,255,0.18);
+      touch-action: manipulation;
     }
 
-    .panel{
-      background:var(--panel);
-      padding:12px;
-      border-radius:var(--radius);
-      box-shadow:0 4px 20px rgba(0,0,0,0.04);
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-top: 6px;
     }
 
-    .list{
-      margin-top:8px;
-      display:flex;
-      flex-direction:column;
-      gap:10px;
-    }
-    .entry{
-      display:flex;
-      justify-content:space-between;
-      gap:10px;
-      align-items:center;
-      padding:12px;
-      border-radius:10px;
-      background:linear-gradient(180deg, #fbfcfd, #ffffff);
-      border:1px solid rgba(0,0,0,0.03);
-    }
-    .entry .left{
-      display:flex;
-      flex-direction:column;
-      gap:4px;
-    }
-    .entry time{
-      font-size:14px;
-      font-weight:600;
-    }
-    .entry .meta{
-      font-size:12px;
-      color:var(--muted);
-    }
-    .entry button{
-      padding:8px;
-      border-radius:8px;
-      border:0;
-      background:transparent;
-      color:var(--danger);
-      font-weight:600;
-      touch-action:manipulation;
+    .btn {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 15px;
+      border-radius: 10px;
+      border: 0;
+      background: var(--panel);
+      box-shadow: 0 1px 0 rgba(0,0,0,0.04);
+      color: var(--text);
     }
 
-    .small{
-      font-size:12px;
-      color:var(--muted);
+    .btn.secondary {
+      background: transparent;
+      border: 1px solid rgba(0,0,0,0.06);
     }
 
-    footer{
-      margin-top:auto;
-      padding-top:6px;
-      display:flex;
-      justify-content:center;
-      font-size:12px;
-      color:var(--muted);
+    html.dark .btn.secondary {
+      border: 1px solid rgba(255,255,255,0.1);
     }
 
-    /* When list is empty */
-    .empty{
-      text-align:center;
-      padding:18px 12px;
-      color:var(--muted);
-      font-size:15px;
+    .btn.danger {
+      color: white;
+      background: var(--danger);
     }
 
-    /* Modal for optional note input */
-    .modal-backdrop{
-      position:fixed;
-      inset:0;
-      display:none;
-      align-items:center;
-      justify-content:center;
-      background:rgba(0,0,0,0.35);
-      z-index:60;
-    }
-    .modal{
-      width:92%;
-      max-width:520px;
-      background:var(--panel);
-      border-radius:12px;
-      padding:14px;
-      box-shadow:0 12px 40px rgba(0,0,0,0.28);
-    }
-    .row{
-      display:flex;
-      gap:8px;
-      align-items:center;
-    }
-    input[type="text"], textarea{
-      width:100%;
-      padding:10px;
-      border-radius:8px;
-      border:1px solid rgba(0,0,0,0.06);
-      font-size:15px;
-      box-sizing:border-box;
-    }
-    textarea{
-      min-height:80px;
-      resize:vertical;
+    .panel {
+      background: var(--panel);
+      padding: 12px;
+      border-radius: var(--radius);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.04);
     }
 
-    @media (min-width:560px){
-      .app{ padding:22px; max-width:720px; margin:0 auto; }
-      .big-button{ font-size:22px; padding:20px; }
+    .list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
+
+    .entry {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      padding: 12px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #fbfcfd, #ffffff);
+      border: 1px solid rgba(0,0,0,0.03);
+    }
+
+    html.dark .entry {
+      background: #2d2d2f;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .entry .left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .entry time {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .entry .meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .entry button {
+      padding: 8px;
+      border-radius: 8px;
+      border: 0;
+      background: transparent;
+      color: var(--danger);
+      font-weight: 600;
+      touch-action: manipulation;
+    }
+
+    .small {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: auto;
+      padding-top: 6px;
+      display: flex;
+      justify-content: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .empty {
+      text-align: center;
+      padding: 18px 12px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.35);
+      z-index: 60;
+    }
+
+    .modal {
+      width: 92%;
+      max-width: 520px;
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.28);
+      color: var(--text);
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(0,0,0,0.06);
+      font-size: 15px;
+      box-sizing: border-box;
+      color: var(--text);
+      background: var(--panel);
+    }
+
+    html.dark input, html.dark textarea {
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    @media (min-width:560px) {
+      .app { padding: 22px; max-width: 720px; margin: 0 auto; }
+      .big-button { font-size: 22px; padding: 20px; }
+    }
+
+    /* Dark mode/profile buttons */
+    .top-controls {
+      position: absolute;
+      top: 0;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .top-controls button, .top-controls select {
+      pointer-events: auto;
+      background: var(--panel);
+      border: 1px solid rgba(0,0,0,0.1);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      margin: 6px;
+    }
+
+    html.dark .top-controls button, html.dark .top-controls select {
+      border: 1px solid rgba(255,255,255,0.15);
+      background: #2c2c2e;
+      color: var(--text);
+    }
+
   </style>
 </head>
 <body>
   <div class="app">
     <header>
+      <div class="top-controls">
+        <button id="darkToggle">☾</button>
+        <select id="profileSelect"></select>
+      </div>
+
       <div>
         <h1>Quick Timestamp</h1>
-        <div class="subtitle">Tap to log the current date and time. Data is stored in a cookie.</div>
+        <div class="subtitle">Tap to log the current date and time. Data is stored per profile.</div>
       </div>
-      <div class="small">Stored locally</div>
     </header>
 
     <div class="panel">
       <button id="stampBtn" class="big-button" aria-label="Log timestamp">Log Now</button>
-
       <div class="controls" style="margin-top:12px;">
-        <button id="stampWithNote" class="btn secondary" title="Add a note when stamping">Log with note</button>
-        <button id="exportCsv" class="btn secondary" title="Export entries as CSV">Export CSV</button>
-        <button id="clearBtn" class="btn danger" title="Delete all entries">Clear All</button>
+        <button id="stampWithNote" class="btn secondary">Log with note</button>
+        <button id="exportCsv" class="btn secondary">Export CSV</button>
+        <button id="clearBtn" class="btn danger">Clear All</button>
       </div>
     </div>
 
@@ -218,22 +281,18 @@
         <div style="font-weight:700">History</div>
         <div class="small" id="countLabel">0 entries</div>
       </div>
-
       <div id="list" class="list" style="margin-top:10px;">
         <div class="empty">No timestamps yet. Tap Log Now to add one.</div>
       </div>
     </div>
 
-    <footer>
-      Data saved to cookie "timestamp_log". Expires in 1 year.
-    </footer>
+    <footer>Data saved locally in cookies. Dark mode and profiles persist.</footer>
   </div>
 
-  <!-- Modal for adding note -->
-  <div id="modal" class="modal-backdrop" role="dialog" aria-modal="true">
-    <div class="modal" role="document">
+  <div id="modal" class="modal-backdrop">
+    <div class="modal">
       <div style="font-weight:700;margin-bottom:8px;">Add a note</div>
-      <textarea id="noteInput" placeholder="Optional note, e.g. took meds, meeting start..."></textarea>
+      <textarea id="noteInput" placeholder="Optional note..."></textarea>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
         <button id="modalCancel" class="btn secondary">Cancel</button>
         <button id="modalSave" class="btn">Save</button>
@@ -242,289 +301,178 @@
   </div>
 
   <script>
-    /*
-      Quick Timestamp - cookie-based storage
-      - Stores array of entries: {id, ts_iso, local, note}
-      - Cookie name: timestamp_log
-      - Uses URL-encoded JSON; expiry 1 year
-    */
+  (function(){
+    const COOKIE_PREFIX = 'timestamp_log_';
+    const COOKIE_EXPIRE_DAYS = 365;
+    const MAX_ENTRIES = 1000;
 
-    (function(){
-      const COOKIE_NAME = 'timestamp_log';
-      const MAX_ENTRIES = 1000; // hard cap to avoid cookie bloat
-      const COOKIE_EXPIRE_DAYS = 365;
+    let currentProfile = localStorage.getItem('timestamp_profile') || 'default';
+    let entries = [];
 
-      // simple cookie helpers
-      function setCookie(name, value, days){
-        const d = new Date();
-        d.setTime(d.getTime() + days * 24*60*60*1000);
-        const expires = "expires=" + d.toUTCString();
-        document.cookie = name + "=" + encodeURIComponent(value) + ";" + expires + ";path=/;SameSite=Lax";
-      }
+    const profileSelect = document.getElementById('profileSelect');
+    const darkToggle = document.getElementById('darkToggle');
 
-      function getCookie(name){
-        const match = document.cookie.split('; ').find(row => row.startsWith(name + '='));
-        return match ? decodeURIComponent(match.split('=')[1]) : null;
-      }
+    // Dark mode setup
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    if(localStorage.getItem('darkMode') === 'true' || (prefersDark && localStorage.getItem('darkMode') === null)){
+      document.documentElement.classList.add('dark');
+      darkToggle.textContent = '☀';
+    }
 
-      function deleteCookie(name){
-        document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-      }
+    darkToggle.addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      const isDark = document.documentElement.classList.contains('dark');
+      darkToggle.textContent = isDark ? '☀' : '☾';
+      localStorage.setItem('darkMode', isDark);
+    });
 
-      // storage layer
-      function loadEntries(){
-        try{
-          const raw = getCookie(COOKIE_NAME);
-          if(!raw) return [];
-          const arr = JSON.parse(raw);
-          if(!Array.isArray(arr)) return [];
-          return arr;
-        }catch(e){
-          console.error('Failed to parse cookie', e);
-          return [];
-        }
-      }
-
-      function saveEntries(entries){
-        try{
-          // cap length
-          if(entries.length > MAX_ENTRIES){
-            entries = entries.slice(entries.length - MAX_ENTRIES);
-          }
-          setCookie(COOKIE_NAME, JSON.stringify(entries), COOKIE_EXPIRE_DAYS);
-        }catch(e){
-          console.error('Failed to save cookie', e);
-        }
-      }
-
-      // create unique id
-      function uid(){
-        return Date.now().toString(36) + Math.random().toString(36).slice(2,8);
-      }
-
-      // format local date/time for display
-      function formatLocal(tsIso){
-        try{
-          const d = new Date(tsIso);
-          // Use user locale formatting with date and time
-          return d.toLocaleString(undefined, {
-            year:'numeric', month:'short', day:'numeric',
-            hour:'2-digit', minute:'2-digit', second:'2-digit'
-          });
-        }catch(e){
-          return tsIso;
-        }
-      }
-
-      // UI elements
-      const stampBtn = document.getElementById('stampBtn');
-      const listEl = document.getElementById('list');
-      const countLabel = document.getElementById('countLabel');
-      const exportCsv = document.getElementById('exportCsv');
-      const clearBtn = document.getElementById('clearBtn');
-      const stampWithNote = document.getElementById('stampWithNote');
-
-      const modal = document.getElementById('modal');
-      const modalSave = document.getElementById('modalSave');
-      const modalCancel = document.getElementById('modalCancel');
-      const noteInput = document.getElementById('noteInput');
-
-      let entries = loadEntries();
-      let pendingNote = null;
-
-      function render(){
-        // sort newest first
-        entries.sort((a,b) => new Date(b.ts_iso) - new Date(a.ts_iso));
-        listEl.innerHTML = '';
-        if(entries.length === 0){
-          const empty = document.createElement('div');
-          empty.className = 'empty';
-          empty.textContent = 'No timestamps yet. Tap Log Now to add one.';
-          listEl.appendChild(empty);
-        }else{
-          entries.forEach(e => {
-            const row = document.createElement('div');
-            row.className = 'entry';
-            const left = document.createElement('div');
-            left.className = 'left';
-            const t = document.createElement('time');
-            t.textContent = formatLocal(e.ts_iso);
-            t.setAttribute('datetime', e.ts_iso);
-            const meta = document.createElement('div');
-            meta.className = 'meta';
-            meta.textContent = e.note ? e.note : e.ts_iso;
-            left.appendChild(t);
-            left.appendChild(meta);
-
-            const rightWrap = document.createElement('div');
-            rightWrap.style.display = 'flex';
-            rightWrap.style.alignItems = 'center';
-            rightWrap.style.gap = '8px';
-
-            const copyBtn = document.createElement('button');
-            copyBtn.className = 'btn secondary';
-            copyBtn.style.padding = '8px';
-            copyBtn.textContent = 'Copy';
-            copyBtn.onclick = () => {
-              navigator.clipboard?.writeText(e.ts_iso + (e.note ? ' | ' + e.note : '')).then(() => {
-                copyBtn.textContent = 'Copied';
-                setTimeout(()=> copyBtn.textContent = 'Copy', 1000);
-              }).catch(()=> {
-                alert('Copy failed. You can long-press the entry to select text.');
-              });
-            };
-
-            const delBtn = document.createElement('button');
-            delBtn.textContent = 'Delete';
-            delBtn.onclick = () => {
-              if(!confirm('Delete this entry?')) return;
-              entries = entries.filter(x => x.id !== e.id);
-              saveEntries(entries);
-              render();
-            };
-
-            rightWrap.appendChild(copyBtn);
-            rightWrap.appendChild(delBtn);
-
-            row.appendChild(left);
-            row.appendChild(rightWrap);
-
-            listEl.appendChild(row);
-          });
-        }
-        countLabel.textContent = entries.length + (entries.length === 1 ? ' entry' : ' entries');
-      }
-
-      function addEntry(note){
-        const now = new Date();
-        const obj = {
-          id: uid(),
-          ts_iso: now.toISOString(),
-          local: now.toString(),
-          note: note ? String(note).trim() : ''
-        };
-        entries.push(obj);
-        saveEntries(entries);
-        render();
-        // small haptic feedback if available
-        if(window.navigator.vibrate) navigator.vibrate(30);
-      }
-
-      // export CSV
-      function entriesToCSV(arr){
-        // CSV headers
-        const lines = [];
-        lines.push(['id','iso_timestamp','local_time_string','note'].join(','));
-        arr.forEach(e => {
-          // escape quotes
-          const safe = v => {
-            if(v === null || v === undefined) return '';
-            return '"' + String(v).replace(/"/g,'""') + '"';
-          };
-          lines.push([safe(e.id), safe(e.ts_iso), safe(e.local), safe(e.note)].join(','));
-        });
-        return lines.join('\n');
-      }
-
-      // event wiring
-      stampBtn.addEventListener('click', () => {
-        addEntry('');
-        // brief visual pulse
-        stampBtn.animate([{transform:'scale(1)'},{transform:'scale(0.98)'},{transform:'scale(1)'}], {duration:160});
+    // Profiles
+    const profiles = JSON.parse(localStorage.getItem('timestamp_profiles') || '["default"]');
+    function updateProfileSelect(){
+      profileSelect.innerHTML = '';
+      profiles.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p;
+        opt.textContent = p.charAt(0).toUpperCase() + p.slice(1);
+        if(p === currentProfile) opt.selected = true;
+        profileSelect.appendChild(opt);
       });
+      const newOpt = document.createElement('option');
+      newOpt.value = '__new__';
+      newOpt.textContent = '+ New Profile';
+      profileSelect.appendChild(newOpt);
+    }
 
-      stampWithNote.addEventListener('click', () => {
-        pendingNote = true;
-        noteInput.value = '';
-        showModal();
-      });
+    function setCookie(name, value, days){
+      const d = new Date();
+      d.setTime(d.getTime() + days * 24*60*60*1000);
+      document.cookie = name + "=" + encodeURIComponent(value) + ";expires=" + d.toUTCString() + ";path=/;SameSite=Lax";
+    }
 
-      modalCancel.addEventListener('click', () => {
-        hideModal();
-        pendingNote = null;
-      });
+    function getCookie(name){
+      const match = document.cookie.split('; ').find(r => r.startsWith(name + '='));
+      return match ? decodeURIComponent(match.split('=')[1]) : null;
+    }
 
-      modalSave.addEventListener('click', () => {
-        const note = noteInput.value.trim();
-        addEntry(note);
-        hideModal();
-        pendingNote = null;
-      });
+    function deleteCookie(name){
+      document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+    }
 
-      exportCsv.addEventListener('click', () => {
-        if(entries.length === 0){ alert('No entries to export'); return; }
-        const csv = entriesToCSV(entries);
-        const blob = new Blob([csv], {type:'text/csv'});
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        const d = new Date();
-        a.download = 'timestamps-' + d.toISOString().slice(0,10) + '.csv';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-      });
+    function loadEntries(){
+      const raw = getCookie(COOKIE_PREFIX + currentProfile);
+      try{
+        const arr = JSON.parse(raw || '[]');
+        return Array.isArray(arr) ? arr : [];
+      }catch{ return []; }
+    }
 
-      clearBtn.addEventListener('click', () => {
-        if(!confirm('Delete all saved timestamps? This will remove the cookie data.')) return;
-        entries = [];
-        deleteCookie(COOKIE_NAME);
-        render();
-      });
+    function saveEntries(){
+      const trimmed = entries.slice(-MAX_ENTRIES);
+      setCookie(COOKIE_PREFIX + currentProfile, JSON.stringify(trimmed), COOKIE_EXPIRE_DAYS);
+    }
 
-      // modal show/hide
-      function showModal(){
-        modal.style.display = 'flex';
-        setTimeout(()=> noteInput.focus(), 120);
+    profileSelect.addEventListener('change', () => {
+      if(profileSelect.value === '__new__'){
+        const name = prompt('Enter new profile name:');
+        if(!name) { updateProfileSelect(); return; }
+        const safe = name.trim().toLowerCase().replace(/\s+/g,'_');
+        if(!profiles.includes(safe)) profiles.push(safe);
+        localStorage.setItem('timestamp_profiles', JSON.stringify(profiles));
+        currentProfile = safe;
+        localStorage.setItem('timestamp_profile', safe);
+      } else {
+        currentProfile = profileSelect.value;
+        localStorage.setItem('timestamp_profile', currentProfile);
       }
-      function hideModal(){
-        modal.style.display = 'none';
-      }
-
-      // keyboard shortcut: space to stamp when focused on page
-      window.addEventListener('keydown', (e) => {
-        if(e.code === 'Space' && document.activeElement === document.body){
-          e.preventDefault();
-          stampBtn.click();
-        }
-      });
-
-      // long-press to add note directly from main button (mobile)
-      let lpTimer = null;
-      let lpStart = 0;
-      stampBtn.addEventListener('touchstart', (ev) => {
-        lpStart = Date.now();
-        lpTimer = setTimeout(()=> {
-          // show modal for note
-          pendingNote = true;
-          noteInput.value = '';
-          showModal();
-        }, 500); // half second long-press
-      }, {passive:true});
-      stampBtn.addEventListener('touchend', (ev) => {
-        clearTimeout(lpTimer);
-        // if long press not triggered and touch short then treat as normal click
-        if(Date.now() - lpStart < 500){
-          // already handled by click event
-        }
-      });
-
-      // initial render
+      entries = loadEntries();
       render();
+      updateProfileSelect();
+    });
 
-      // accessibility: close modal when clicking outside
-      modal.addEventListener('click', (ev) => {
-        if(ev.target === modal) hideModal();
-      });
+    // Main functionality (same as before)
+    const stampBtn = document.getElementById('stampBtn');
+    const listEl = document.getElementById('list');
+    const countLabel = document.getElementById('countLabel');
+    const exportCsv = document.getElementById('exportCsv');
+    const clearBtn = document.getElementById('clearBtn');
+    const stampWithNote = document.getElementById('stampWithNote');
+    const modal = document.getElementById('modal');
+    const modalSave = document.getElementById('modalSave');
+    const modalCancel = document.getElementById('modalCancel');
+    const noteInput = document.getElementById('noteInput');
 
-      // expose in console for advanced users
-      window.__timestamp_entries = {
-        get: () => loadEntries(),
-        clear: () => { entries = []; deleteCookie(COOKIE_NAME); render(); }
-      };
+    entries = loadEntries();
 
-    })();
+    function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+    function formatLocal(ts){
+      const d = new Date(ts);
+      return d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    }
+
+    function render(){
+      listEl.innerHTML = '';
+      entries.sort((a,b)=>new Date(b.ts_iso)-new Date(a.ts_iso));
+      if(entries.length===0){
+        const e=document.createElement('div');
+        e.className='empty';
+        e.textContent='No timestamps yet. Tap Log Now to add one.';
+        listEl.appendChild(e);
+      } else {
+        entries.forEach(ent=>{
+          const row=document.createElement('div');
+          row.className='entry';
+          const left=document.createElement('div');
+          left.className='left';
+          const t=document.createElement('time');
+          t.textContent=formatLocal(ent.ts_iso);
+          const meta=document.createElement('div');
+          meta.className='meta';
+          meta.textContent=ent.note||ent.ts_iso;
+          left.appendChild(t);
+          left.appendChild(meta);
+          const right=document.createElement('div');
+          right.style.display='flex'; right.style.gap='8px';
+          const c=document.createElement('button');
+          c.className='btn secondary'; c.textContent='Copy';
+          c.onclick=()=>{navigator.clipboard.writeText(ent.ts_iso+(ent.note?' | '+ent.note:'')); c.textContent='Copied'; setTimeout(()=>c.textContent='Copy',1000);};
+          const d=document.createElement('button');
+          d.textContent='Delete'; d.onclick=()=>{if(!confirm('Delete this entry?'))return; entries=entries.filter(x=>x.id!==ent.id); saveEntries(); render();};
+          right.appendChild(c); right.appendChild(d);
+          row.appendChild(left); row.appendChild(right);
+          listEl.appendChild(row);
+        });
+      }
+      countLabel.textContent=entries.length+' entr'+(entries.length===1?'y':'ies');
+    }
+
+    function addEntry(note){
+      const now=new Date();
+      entries.push({id:uid(),ts_iso:now.toISOString(),note:note||''});
+      saveEntries(); render();
+      if(navigator.vibrate)navigator.vibrate(30);
+    }
+
+    stampBtn.onclick=()=>addEntry('');
+    stampWithNote.onclick=()=>{modal.style.display='flex'; noteInput.value='';};
+    modalCancel.onclick=()=>modal.style.display='none';
+    modalSave.onclick=()=>{addEntry(noteInput.value); modal.style.display='none';};
+    exportCsv.onclick=()=>{
+      if(!entries.length){alert('No entries to export');return;}
+      const lines=['id,iso_timestamp,note'];
+      entries.forEach(e=>lines.push([e.id,e.ts_iso,'"'+e.note.replace(/"/g,'""')+'"'].join(',')));
+      const blob=new Blob([lines.join('\n')],{type:'text/csv'});
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download='timestamps_'+currentProfile+'.csv';
+      a.click();
+    };
+    clearBtn.onclick=()=>{if(confirm('Clear all?')){entries=[];deleteCookie(COOKIE_PREFIX+currentProfile);render();}};
+
+    modal.addEventListener('click',e=>{if(e.target===modal)modal.style.display='none';});
+    updateProfileSelect();
+    render();
+  })();
   </script>
 </body>
 </html>
