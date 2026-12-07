@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purple Galaxy</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2  uRes;
+uniform float uTime;
+// everything below is randomised in JS on every load
+uniform vec2  uSeed;        // shifts the whole noise field -> a new galaxy layout
+uniform vec2  uStarSeed;    // new star placement
+uniform vec2  uFlow;        // direction the gas drifts
+uniform float uSpin;        // rotation speed (+/-)
+uniform float uZoom;        // cloud scale
+uniform float uCover;       // how much of the sky is cloud vs. black void
+uniform vec3  uDeep, uMid, uHigh, uAccent;   // palette
+uniform vec3  uL0, uL1, uL2, uL3;            // light sources: xy = position, z = size (0 = off)
+uniform float uFlareCount;  // how many bright flared stars
+
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec2 hash2(vec2 p) { float n = hash(p); return vec2(n, hash(p + n + 17.0)); }
+
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x),
+             mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.5;
+  mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
+  for (int i = 0; i < 7; i++) { v += a * noise(p); p = m * p; a *= 0.5; }
+  return v;
+}
+
+vec3 nebula(vec2 p, float t) {
+  p += uSeed;
+  vec2 fl = uFlow * t;
+  // gentle warping only, so cloud shapes stay crisp instead of smeared
+  vec2 q = vec2(fbm(p + fl * 0.6), fbm(p + vec2(5.2, 1.3) - fl * 0.5));
+  vec2 r = vec2(fbm(p + 1.6 * q + vec2(1.7, 9.2) + fl * 0.8),
+                fbm(p + 1.6 * q + vec2(8.3, 2.8) - fl * 0.7));
+  float f = fbm(p + 1.4 * r);
+
+  // big black voids with ragged, torn edges
+  float mask = fbm(p * 0.55 + r * 0.5 - fl * 0.3);
+  float rag  = fbm(p * 7.0 + r * 2.0) * 0.16;
+  float voids = smoothstep(uCover, uCover + 0.05, mask + rag);
+
+  // detailed cloud density: high-frequency fbm gives fine, clear structure
+  float detail = fbm(p * 3.0 + r * 0.8);
+  float dens = clamp((f * 0.65 + detail * 0.55) * 1.6 - 0.55, 0.0, 1.0);
+  dens = dens * dens * voids;
+
+  vec3 col = mix(uDeep, uMid, smoothstep(0.0, 0.45, dens));
+  col = mix(col, uHigh, smoothstep(0.5, 1.0, dens) * 0.8);
+  col = mix(col, uAccent, smoothstep(0.55, 0.85, fbm(p * 0.4 + 3.0)) * 0.55);
+  return col * dens * 2.0;
+}
+
+// Steady, anti-aliased stars. Each star is a small gaussian whose width never drops below
+// one screen pixel (energy-conserving), so tiny stars don't pop in and out as the sky drifts.
+uniform float uPix;   // size of one screen pixel in field units
+
+vec3 stars(vec2 p, float scale, float t, float flareAmt, float keep) {
+  vec2 g = (p + uStarSeed) * scale;
+  vec2 id = floor(g), f = fract(g) - 0.5;
+  float pixCell = uPix * scale;                 // one pixel, in cell units
+  vec3 col = vec3(0.0);
+  for (int y = -1; y <= 1; y++)
+  for (int x = -1; x <= 1; x++) {
+    vec2 o = vec2(float(x), float(y));
+    vec2 cid = id + o;
+    float h = hash(cid);
+    if (h > keep) continue;
+    // every star gets its own random speeds, phases and timings
+    vec2 r1 = hash2(cid + 11.3), r2 = hash2(cid + 23.7), r3 = hash2(cid + 41.9);
+
+    // random wandering: each star drifts on its own slow, looping path
+    vec2 wander = vec2(sin(t * (0.04 + r1.x * 0.25) + r1.y * 6.283),
+                       cos(t * (0.03 + r2.x * 0.22) + r2.y * 6.283)) * (0.06 + r3.x * 0.18);
+    vec2 pos = o + (hash2(cid) - 0.5) * 0.5 + wander;
+    vec2 d = f - pos;
+    float bright = pow(hash(cid + 3.1), 5.0);
+
+    // random twinkle: smooth noise in time at a per-star rate (never in sync)
+    float rate = 0.08 + r1.x * 0.6;                          // slower twinkle
+    float tw = noise(vec2(t * rate + r2.y * 97.0, h * 131.0));
+    float drift = 0.65 + 0.5 * tw * tw;                      // gentler dimming
+
+    // random pops: now rarer, every ~8-30 s and only ~1 in 5 chances
+    float period = 8.0 + r3.y * 22.0;
+    float ph = t / period + r2.x;
+    float epoch = floor(ph);
+    float chance = step(0.8, hash(cid + epoch * 7.13));
+    float pop = exp(-fract(ph) * period * 2.5) * chance;   // quick flash, fast fade
+    drift += pop * (1.5 + bright * 3.0);
+
+    float size = 0.012 + bright * 0.02;          // intrinsic star size (cell units)
+    float w = max(size, pixCell * 0.75);          // never thinner than a pixel
+    float energy = (size * size) / (w * w);       // keep total brightness constant
+    float core = exp(-dot(d, d) / (w * w)) * energy * (0.35 + bright * 2.5);
+
+    float fw = max(0.004, pixCell * 0.5);
+    float flareK = bright * flareAmt * 0.9 + pop * 0.6;     // pops briefly sprout a cross flare
+    float fl = (exp(-abs(d.y) / fw) * exp(-abs(d.x) * 14.0) +
+                exp(-abs(d.x) / fw) * exp(-abs(d.y) * 14.0)) * flareK;
+    float halo = exp(-length(d) * 9.0) * bright * 0.5;
+    vec3 tint = mix(vec3(0.95, 0.88, 1.0), uAccent + 0.4, hash(cid + 7.7) * 0.6);
+    col += tint * (core + fl + halo) * drift;
+  }
+  return col;
+}
+
+vec3 light(vec2 uv, vec3 L, float t, float k) {
+  if (L.z <= 0.0) return vec3(0.0);
+  vec2 c = L.xy + vec2(sin(t * 0.03 + k), cos(t * 0.025 + k * 1.3)) * 0.05;
+  vec2 d = uv - c;
+  float r2 = dot(d, d);
+  float pulse = 0.95 + 0.05 * sin(t * 0.08 + k * 3.0);   // near-steady glow
+  vec3 col = vec3(1.0, 0.9, 1.0) * 0.006 * L.z / (r2 + 0.002 * L.z) * pulse;
+  col += mix(uMid, uHigh, 0.5) * exp(-sqrt(r2) * 5.0 / L.z) * 0.35 * pulse;
+  // long soft cross flare
+  col += vec3(0.9, 0.7, 1.0) * (exp(-abs(d.y) * 220.0) * exp(-abs(d.x) * 6.0 / L.z)
+                              + exp(-abs(d.x) * 220.0) * exp(-abs(d.y) * 6.0 / L.z)) * 0.25 * pulse;
+  return col;
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  float t = uTime;
+  float a = t * uSpin;
+  mat2 R = mat2(cos(a), -sin(a), sin(a), cos(a));
+  vec2 p = R * uv * uZoom + uFlow * t * 0.4;
+
+  vec3 col = nebula(p, t);
+
+  col += stars(p, 22.0, t, 0.0, 0.6) * 0.35;                // faint background stars
+  col += stars(p * 0.92 + uFlow.yx * t * 0.3, 10.0, t, 0.6, 0.45) * 0.8;
+  col += stars(p * 0.85 - uFlow * t * 0.2, 4.0, t * 0.7, 1.8, uFlareCount);
+
+  col += light(uv, uL0, t, 0.0) + light(uv, uL1, t, 1.7) + light(uv, uL2, t, 3.1) + light(uv, uL3, t, 4.6);
+
+  col *= 1.0 - 0.3 * dot(uv, uv);
+  col = 1.0 - exp(-col * 1.25);
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+<script>
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl');
+if (!gl) throw new Error('WebGL not supported');
+const mk = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
+  if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+const prog = gl.createProgram();
+gl.attachShader(prog, mk(gl.VERTEX_SHADER, 'attribute vec2 a; void main(){ gl_Position = vec4(a,0.,1.); }'));
+gl.attachShader(prog, mk(gl.FRAGMENT_SHADER, document.getElementById('fs').textContent));
+gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+const aLoc = gl.getAttribLocation(prog, 'a');
+gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(prog, n);
+
+// ---------- randomise everything on load ----------
+const rnd = (a, b) => a + Math.random() * (b - a);
+function hsv(h, s, v) {
+  h = ((h % 1) + 1) % 1;
+  const f = n => { const k = (n + h * 6) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return [f(5), f(3), f(1)];
+}
+// purple family: hue roughly from blue-violet to magenta, shifted a bit each load
+const hue = rnd(0.70, 0.82);
+const accentHue = hue + rnd(0.08, 0.22) * (Math.random() < 0.5 ? 1 : -1);
+const pal = {
+  uDeep:   hsv(hue + 0.02, 0.85, rnd(0.10, 0.18)),
+  uMid:    hsv(hue,        0.75, rnd(0.75, 0.95)),
+  uHigh:   hsv(hue - 0.02, 0.35, 1.0),
+  uAccent: hsv(accentHue,  0.85, rnd(0.6, 0.9)),
+};
+for (const k in pal) gl.uniform3f(U(k), ...pal[k]);
+
+gl.uniform2f(U('uSeed'), rnd(-500, 500), rnd(-500, 500));
+gl.uniform2f(U('uStarSeed'), rnd(-500, 500), rnd(-500, 500));
+const ang = rnd(0, Math.PI * 2), spd = rnd(0.015, 0.035);
+gl.uniform2f(U('uFlow'), Math.cos(ang) * spd, Math.sin(ang) * spd);
+gl.uniform1f(U('uSpin'), rnd(0.004, 0.012) * (Math.random() < 0.5 ? 1 : -1));
+const zoom = rnd(1.3, 2.1);
+gl.uniform1f(U('uZoom'), zoom);
+const uPix = U('uPix');
+gl.uniform1f(U('uCover'), rnd(0.42, 0.52));
+gl.uniform1f(U('uFlareCount'), rnd(0.25, 0.45));
+
+// 1-4 big glowing light sources at random spots
+const nLights = 1 + Math.floor(Math.random() * 4);
+for (let i = 0; i < 4; i++) {
+  const on = i < nLights;
+  gl.uniform3f(U('uL' + i), rnd(-0.8, 0.8), rnd(-0.45, 0.45), on ? rnd(0.5, 1.4) : 0);
+}
+
+const SCALE = 0.75;   // render below full resolution for speed
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2) * SCALE;
+  canvas.width = Math.floor(innerWidth * dpr); canvas.height = Math.floor(innerHeight * dpr);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+addEventListener('resize', resize); resize();
+
+const start = performance.now();
+const uRes = U('uRes'), uTime = U('uTime');
+(function frame(now) {
+  gl.uniform2f(uRes, canvas.width, canvas.height);
+  gl.uniform1f(uPix, zoom / canvas.height);
+  gl.uniform1f(uTime, (now - start) / 1000);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  requestAnimationFrame(frame);
+})(start);
+</script>
+</body>
+</html>

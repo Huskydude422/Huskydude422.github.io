@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowery Background</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="640" height="480"></canvas>
+<script>
+const W = 640, H = 480;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+function fit() {
+  const s = Math.max(innerWidth / W, innerHeight / H);
+  canvas.style.width = W * s + 'px';
+  canvas.style.height = H * s + 'px';
+}
+addEventListener('resize', fit); fit();
+
+function load(srcs) {
+  return Promise.all(srcs.map(src => new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => { console.error('Missing ' + src); rej(src); };
+    im.src = src;
+  })));
+}
+
+// horizontally tiled sprite row, phase-aligned to xpos (like scr_draw_sprite_tiled_area)
+function tileRow(g, im, xpos, y, scale = 1, alpha = 1) {
+  const sw = im.width * scale, sh = im.height * scale;
+  let x = ((xpos % sw) + sw) % sw - sw;
+  g.globalAlpha = alpha;
+  for (; x < W; x += sw) g.drawImage(im, x, y, sw, sh);
+  g.globalAlpha = 1;
+}
+
+function run30(step, draw, prerun = 0) {
+  for (let i = 0; i < prerun; i++) step();
+  const STEP = 1000 / 30;
+  let acc = 0, last = performance.now();
+  draw();
+  (function loop(now) {
+    acc += Math.min(now - last, 250); last = now;
+    if (acc >= STEP) { while (acc >= STEP) { step(); acc -= STEP; } draw(); }
+    requestAnimationFrame(loop);
+  })(last);
+}
+
+
+// Port of obj_flowery_towery_pillars Draw during the battle (active, transition = 30, bg_change = 0), 30 fps.
+// The central tower is drawn with GPU shaders whose source isn't in the export, so only the
+// rotating pillar ring is recreated. rotation follows obj_flowery_towery (spin = 1 per step).
+load(['flowery/spr_dw_parallaxpillar_3_solo_1.png', 'flowery/spr_dw_parallaxpillar_1_solo_1.png'])
+.then(([small, big]) => {
+  let rotation = 0;
+  const dcos = d => Math.cos(d * Math.PI / 180), dsin = d => Math.sin(d * Math.PI / 180);
+  const loop = (v, m) => ((v % m) + m) % m;
+  const roundTo = (v, m) => Math.round(v / m) * m;
+  const remap = (a, b, c, d, v) => c + (v - a) / (b - a) * (d - c);
+
+  function drawPillar(img, x, y, xs, ys) {
+    const w = img.width * xs, h = img.height * ys;
+    ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h / 2), w, h);   // origin assumed centred
+  }
+
+  function step() { rotation = loop(rotation + 1, 360); }
+
+  function draw() {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    const rot = roundTo(rotation, 2);
+    for (let i = 0; i < 18; i++) {
+      const pos = loop((rot - 40) * 0.25 + (180 / 18) * i, 180);
+      drawPillar(small, 320 - dcos(pos) * 876, 240, 2, 5);
+    }
+    for (let i = 0; i < 4; i++) {
+      const pos = loop((rot - 30) * 0.25 + (180 / 4) * i, 180);
+      const sc = roundTo(remap(0.71, 1, 0, -0.3, dsin(pos)), 1 / 35);
+      drawPillar(big, 320 - dcos(pos) * 480, 240, 2 + sc, 3);
+    }
+  }
+
+  run30(step, draw);
+});
+</script>
+</body>
+</html>

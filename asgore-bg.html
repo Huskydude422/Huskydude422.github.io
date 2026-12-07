@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asgore Background</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="640" height="480"></canvas>
+<script>
+const ROOM_W = 640, ROOM_H = 480;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+const rnd = n => Math.random() * n;   // GameMaker random(n), works for negative n too
+
+// --- spr_orangeparticle (8 frames) ---
+const frames = [];
+let loaded = 0;
+for (let i = 0; i < 8; i++) {
+  const im = new Image();
+  im.onload = () => { if (++loaded === 8) start(); };
+  im.onerror = () => console.error('Missing ' + im.src);
+  im.src = `orangeparticle/spr_orangeparticle/spr_orangeparticle_${i}.png`;
+  frames.push(im);
+}
+
+// --- obj_purplegradienter ---
+const grad = { siner: 0, amt: 1, ac: 1.5 };
+function gradDraw() {
+  grad.ac = 1.5 + Math.sin(grad.siner / 20);
+  grad.siner += 1;
+  ctx.fillStyle = '#800080'; // c_purple
+  for (let i = 0; i < 10; i++) {
+    ctx.globalAlpha = Math.max(0, (0.8 - i / 16) * grad.amt);
+    const y1 = ROOM_H - (i * i * grad.ac);
+    const y2 = ROOM_H - ((i + 1) * (i + 1) * grad.ac);
+    ctx.fillRect(-10, y2, ROOM_W + 20, y1 - y2);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// --- obj_orangeparticle ---
+let particles = [];
+function makeParticle() {
+  return {
+    x: -100 + rnd(ROOM_W + 200),
+    y: ROOM_H + 10,
+    size: 0.4 + rnd(0.8),
+    goalsize: 0.2 + rnd(1.4),
+    image_alpha: 0.9,
+    gravity: -0.1 + rnd(0.1),
+    hspeed: 2 + rnd(-4),
+    vspeed: -1,
+    siner: rnd(360),
+    rr: rnd(0.5) - 0.25,
+    vv: rnd(0.5) - 0.25,
+    gg: 2 + rnd(4),
+    image_speed: 0.25,
+    image_index: rnd(8),
+  };
+}
+function particleStep(p) {
+  if (p.goalsize > p.size + 0.1) p.size += 0.03;
+  if (p.goalsize < p.size - 0.1) p.size -= 0.03;
+  p.image_alpha -= 0.01;
+  if (p.image_alpha < 0.01) return false;   // instance_destroy
+  p.siner += 1;
+  p.x += Math.sin(p.siner / p.gg) * p.rr;
+  p.y += Math.cos(p.siner / p.gg) * p.vv;
+  // built-in motion: gravity (direction 270 = down), then speed
+  p.vspeed += p.gravity;
+  p.x += p.hspeed;
+  p.y += p.vspeed;
+  p.image_index = (p.image_index + p.image_speed) % 8;
+  return true;
+}
+function particleDraw(p) {
+  const im = frames[Math.floor(p.image_index) % 8];
+  const w = im.width * p.size, h = im.height * p.size;
+  ctx.globalAlpha = Math.max(0, Math.min(1, p.image_alpha));
+  ctx.drawImage(im, p.x - w / 2, p.y - h / 2, w, h);
+}
+
+// --- one GameMaker step (30 fps) ---
+function step() {
+  particles.push(makeParticle());                 // obj_orangeparticlegen
+  particles = particles.filter(particleStep);
+}
+function draw() {
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, ROOM_W, ROOM_H);
+  gradDraw();
+  for (const p of particles) particleDraw(p);
+  ctx.globalAlpha = 1;
+}
+
+// --- cover the whole window ---
+function fit() {
+  const s = Math.max(innerWidth / ROOM_W, innerHeight / ROOM_H);
+  canvas.style.width = ROOM_W * s + 'px';
+  canvas.style.height = ROOM_H * s + 'px';
+}
+addEventListener('resize', fit); fit();
+
+function start() {
+  // pre-run so the screen is already full of particles on load
+  for (let i = 0; i < 90; i++) { step(); grad.siner += 1; }
+  const STEP = 1000 / 30;
+  let acc = 0, last = performance.now();
+  function loop(now) {
+    acc += Math.min(now - last, 250); last = now;
+    let stepped = false;
+    while (acc >= STEP) { step(); acc -= STEP; stepped = true; }
+    if (stepped) draw();
+    requestAnimationFrame(loop);
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

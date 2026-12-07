@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spamton NEO Background</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="640" height="480"></canvas>
+<script>
+const W = 640, H = 480;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+function fit() {
+  const s = Math.max(innerWidth / W, innerHeight / H);
+  canvas.style.width = W * s + 'px';
+  canvas.style.height = H * s + 'px';
+}
+addEventListener('resize', fit); fit();
+
+function load(srcs) {
+  return Promise.all(srcs.map(src => new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => { console.error('Missing ' + src); rej(src); };
+    im.src = src;
+  })));
+}
+
+// horizontally tiled sprite row, phase-aligned to xpos (like scr_draw_sprite_tiled_area)
+function tileRow(g, im, xpos, y, scale = 1, alpha = 1) {
+  const sw = im.width * scale, sh = im.height * scale;
+  let x = ((xpos % sw) + sw) % sw - sw;
+  g.globalAlpha = alpha;
+  for (; x < W; x += sw) g.drawImage(im, x, y, sw, sh);
+  g.globalAlpha = 1;
+}
+
+function run30(step, draw, prerun = 0) {
+  for (let i = 0; i < prerun; i++) step();
+  const STEP = 1000 / 30;
+  let acc = 0, last = performance.now();
+  draw();
+  (function loop(now) {
+    acc += Math.min(now - last, 250); last = now;
+    if (acc >= STEP) { while (acc >= STEP) { step(); acc -= STEP; } draw(); }
+    requestAnimationFrame(loop);
+  })(last);
+}
+
+// Port of obj_ch2_sceneex2 Draw during the Spamton NEO battle, 30 fps
+load([
+  'sneo/spr_sneo_track_0.png',
+  'sneo/bg_dw_mansion_basement_cityscape_background_0.png',
+  'sneo/bg_dw_mansion_basement_cityscape_midground_0.png',
+  'sneo/bg_dw_mansion_basement_cityscape_foreground_0.png',
+]).then(([track, cityBack, cityMid, cityFore]) => {
+  const S = {
+    trackx: 0,
+    trackspeed: -15,                       // after c_var_lerp_instance(id, "trackspeed", 0, -15, ...)
+    tracky: [70, 150, 230],                // tracky0/1/2 after the lerp
+    cityscape_speed: 0,
+    cityscape_speed_max: 5,
+    cityscape_alpha: 1,
+  };
+
+  function step() {
+    S.trackx += S.trackspeed;
+    if (S.trackx + 640 < 0) S.trackx += 640;
+    if (S.trackx - 640 > 0) S.trackx -= 640;
+    S.cityscape_speed -= S.cityscape_speed_max;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    // spr_sneo_track at scale 2, three rows
+    for (const ty of S.tracky)
+      for (const dx of [-640, 0, 640])
+        ctx.drawImage(track, S.trackx + dx, ty, track.width * 2, track.height * 2);
+    // cityscape layers, scale 2, parallax 1 / 1.1 / 1.2
+    tileRow(ctx, cityBack, S.cityscape_speed,       0, 2, S.cityscape_alpha);
+    tileRow(ctx, cityMid,  S.cityscape_speed * 1.1, 0, 2, S.cityscape_alpha);
+    tileRow(ctx, cityFore, S.cityscape_speed * 1.2, 0, 2, S.cityscape_alpha);
+  }
+
+  run30(step, draw);
+});
+</script>
+</body>
+</html>

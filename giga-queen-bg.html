@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giga Queen Background</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="640" height="480"></canvas>
+<script>
+const W = 640, H = 480;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+function fit() {
+  const s = Math.max(innerWidth / W, innerHeight / H);
+  canvas.style.width = W * s + 'px';
+  canvas.style.height = H * s + 'px';
+}
+addEventListener('resize', fit); fit();
+
+function load(srcs) {
+  return Promise.all(srcs.map(src => new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => { console.error('Missing ' + src); rej(src); };
+    im.src = src;
+  })));
+}
+
+// horizontally tiled sprite row, phase-aligned to xpos (like scr_draw_sprite_tiled_area)
+function tileRow(g, im, xpos, y, scale = 1, alpha = 1) {
+  const sw = im.width * scale, sh = im.height * scale;
+  let x = ((xpos % sw) + sw) % sw - sw;
+  g.globalAlpha = alpha;
+  for (; x < W; x += sw) g.drawImage(im, x, y, sw, sh);
+  g.globalAlpha = 1;
+}
+
+function run30(step, draw, prerun = 0) {
+  for (let i = 0; i < prerun; i++) step();
+  const STEP = 1000 / 30;
+  let acc = 0, last = performance.now();
+  draw();
+  (function loop(now) {
+    acc += Math.min(now - last, 250); last = now;
+    if (acc >= STEP) { while (acc >= STEP) { step(); acc -= STEP; } draw(); }
+    requestAnimationFrame(loop);
+  })(last);
+}
+
+// Port of obj_boxingqueen_black_bg + obj_3d_bg_effect + obj_bg_square (Giga Queen battle), 30 fps
+load(['gigaqueen/bg_cityscape_0.png']).then(([bgCity]) => {
+  const E = { siner: 500, rectsiner: 0, f: 2, bg_speed: 1, slow_down: 0 };
+  let squares = [];
+
+  // mysurface: 320x480, created once and never cleared
+  const surf = document.createElement('canvas');
+  surf.width = 320; surf.height = 480;
+  const sg = surf.getContext('2d');
+  sg.imageSmoothingEnabled = false;
+
+  // obj_bg_square Step
+  function step() {
+    squares = squares.filter(b => {
+      if (b.alpha < 0.15) b.alpha += 0.01;
+      if (b.slow_down === 0) b.siner += 1;
+      b.y = b.ystart + (b.siner * b.siner * b.siner) / 2048;
+      return b.y < 640;
+    });
+  }
+
+  // obj_3d_bg_effect Draw (state + drawing)
+  function effectDraw(g) {
+    E.rectsiner += E.bg_speed * E.f;
+    if (E.slow_down === 0 && E.bg_speed < 0.8) E.bg_speed += 0.03;
+    if (E.rectsiner >= 20) {
+      squares.push({ ystart: 115, y: 115, siner: 0, alpha: 0, slow_down: 0 });
+      E.rectsiner = 0;
+    }
+    E.bg_speed = 0.7;
+    E.siner += E.bg_speed * E.f;
+    if (E.siner >= 1000) E.siner -= 500;
+
+    let remleft = E.siner, oldlen = 0;
+    for (let i = 45; i < 144; i += 1) {
+      const len = i - (i * i) / 48;
+      const width = Math.abs(oldlen - len) / 2;
+      remleft -= width;
+      const yscale = (0.9 * i * i * i) / 819200;
+      const sx = Math.max(0, remleft), sw = Math.min(bgCity.width, remleft + width) - sx;
+      if (sw > 0) {
+        sg.globalAlpha = 0.8;
+        sg.drawImage(bgCity, sx, 0, sw, 142,
+          275 + len + (sx - remleft) * 2, (i / 16 - (i * i) / 100) + 120, sw * 2, 142 * yscale);
+        sg.globalAlpha = 1;
+      }
+      oldlen = len;
+      if (i > 90) i -= 0.5;
+    }
+    g.drawImage(surf, 0, 0);
+    g.save(); g.translate(640, 0); g.scale(-1, 1); g.drawImage(surf, 0, 0); g.restore();
+  }
+
+  function frame(g) {
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);          // obj_boxingqueen_black_bg
+    for (const b of squares) {                              // obj_bg_square, c_blue
+      g.globalAlpha = b.alpha; g.fillStyle = '#0000ff';
+      g.fillRect(0, b.y, 640, 640);
+    }
+    g.globalAlpha = 1;
+    effectDraw(g);
+  }
+
+  // let squares and the surface settle before showing
+  for (let i = 0; i < 150; i++) { step(); frame(ctx); }
+  run30(step, () => frame(ctx));
+});
+</script>
+</body>
+</html>

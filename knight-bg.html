@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knight Background</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="640" height="480"></canvas>
+<script>
+const W = 640, H = 480;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+function fit() {
+  const s = Math.max(innerWidth / W, innerHeight / H);
+  canvas.style.width = W * s + 'px';
+  canvas.style.height = H * s + 'px';
+}
+addEventListener('resize', fit); fit();
+
+function load(srcs) {
+  return Promise.all(srcs.map(src => new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => { console.error('Missing ' + src); rej(src); };
+    im.src = src;
+  })));
+}
+
+// horizontally tiled sprite row, phase-aligned to xpos (like scr_draw_sprite_tiled_area)
+function tileRow(g, im, xpos, y, scale = 1, alpha = 1) {
+  const sw = im.width * scale, sh = im.height * scale;
+  let x = ((xpos % sw) + sw) % sw - sw;
+  g.globalAlpha = alpha;
+  for (; x < W; x += sw) g.drawImage(im, x, y, sw, sh);
+  g.globalAlpha = 1;
+}
+
+function run30(step, draw, prerun = 0) {
+  for (let i = 0; i < prerun; i++) step();
+  const STEP = 1000 / 30;
+  let acc = 0, last = performance.now();
+  draw();
+  (function loop(now) {
+    acc += Math.min(now - last, 250); last = now;
+    if (acc >= STEP) { while (acc >= STEP) { step(); acc -= STEP; } draw(); }
+    requestAnimationFrame(loop);
+  })(last);
+}
+
+
+// Port of obj_bgfountaintest Draw (Knight battle, full HP: battleprog = 0, alphafactor = 1), 30 fps
+function tint(img, rgb) {
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = `rgb(${rgb})`; g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(img, 0, 0);
+  return c;
+}
+load(['knight/spr_bg_fountain1_0.png', 'knight/spr_bg_knight_gradient_0.png',
+      'knight/spr_cc_fountainbg_white_0.png', 'knight/spr_cc_fountainbg_white_1.png',
+      'knight/spr_cc_fountainbg_white_2.png', 'knight/spr_cc_fountainbg_white_3.png'])
+.then(([ocean, grad, ...fount]) => {
+  const blend = [0x27, 0x29, 0x3F];                 // image_blend = merge_color(#27293F, desicolor, 0)
+  const oceanP = tint(ocean, [128, 0, 128]);        // c_purple
+  const gradK = tint(grad, [0, 0, 0]);              // c_black
+  const fountT = fount.map(f => tint(f, blend));
+  const darkRect = `rgb(${blend.map(v => Math.floor(v * 0.2)).join(',')})`;
+  const battleprog = 0, alphafactor = 1, oceanspeed = 1;
+  let siner = 0;
+
+  function tiled(img, ox, oy, scale, alpha) {
+    const w = img.width * scale, h = img.height * scale;
+    ctx.globalAlpha = alpha;
+    for (let x = ((ox % w) + w) % w - w; x < W; x += w)
+      for (let y = ((oy % h) + h) % h - h; y < H; y += h) ctx.drawImage(img, x, y, w, h);
+    ctx.globalAlpha = 1;
+  }
+  // frames are trimmed in the export; centre each in the widest frame (144px)
+  function fountain(x, alpha) {
+    const f = fountT[Math.floor(siner / 10) % 4];
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(f, x + (144 - f.width), 0, f.width * 2, f.height * 2);
+    ctx.globalAlpha = 1;
+  }
+
+  function step() { siner++; }
+
+  function draw() {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    tiled(oceanP, -(siner * oceanspeed), siner * oceanspeed, 2, 0.5 * alphafactor * (battleprog + 0.3));
+    tiled(oceanP, -(siner * oceanspeed) / 2, -(siner * oceanspeed) / 2, 2, 0.35 * alphafactor * (battleprog + 0.2));
+    // gradient: mirrored copy sits off-screen right, the other fades in from the left
+    ctx.globalAlpha = alphafactor;
+    ctx.drawImage(gradK, 0, 90, grad.width * 2, grad.height * 2.05);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#000'; ctx.fillRect(-40, 0, 720, 90);
+    ctx.fillStyle = darkRect; ctx.fillRect(188, 0, 240, 90);
+    for (let i = 1; i < 3; i++) {
+      fountain(138 - Math.sin(siner / 20) * (i * 12), (i / 12) * alphafactor);
+      fountain(138 + Math.sin(siner / 13) * (i * 6), (i / 12) * alphafactor);
+    }
+    fountain(138, 1);
+  }
+
+  run30(step, draw);
+});
+</script>
+</body>
+</html>

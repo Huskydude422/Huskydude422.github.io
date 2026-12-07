@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jevil Background</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="640" height="480"></canvas>
+<script>
+// Port of obj_jokerbg_triangle_real (Create / Draw / User Event 0), 30 fps
+const W = 640, H = 480;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+// GameMaker colours / merge_color
+const c_navy = [0, 0, 128], c_dkgray = [64, 64, 64], c_black = [0, 0, 0];
+const merge = (a, b, t) => a.map((v, k) => Math.floor(v + (b[k] - v) * t));
+const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+const dkblue  = merge(c_navy, c_dkgray, 0.1);
+const dkblue2 = merge(c_navy, c_dkgray, 0.5);
+const dkblue3 = merge(merge(c_navy, c_dkgray, 0.5), c_black, 0.2);
+
+// --- Create ---
+const S = {
+  rot: 0, xcen: 320, ycen: 240, radius: 360,
+  bgx: 0, rotcounter: 0, rotfps: 1, rotspeed: 1,
+  on: 1, bgalpha: 1,   // already faded in and spinning at full-HP speed
+};
+
+// spr_carouselbg tinted by dkblue3 (draw_sprite_part_ext colour = multiply)
+let bgTinted;
+function makeTinted(img) {
+  // multiply blend instead of getImageData, so it also works from file://
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = css(dkblue3);
+  g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = 'destination-in';   // keep the sprite's own alpha
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  return c;
+}
+
+// draw_sprite_part_ext(spr, 0, left, top, w, h, x, y, xscale, 1, col, alpha)
+function spritePart(left, w, h, x, y, xscale, alpha) {
+  h = Math.min(h, bgTinted.height);
+  w = Math.min(w, bgTinted.width - left);
+  if (w <= 0 || h <= 0) return;
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(bgTinted, left, 0, w, h, x, y, w * xscale, h);
+  ctx.globalAlpha = 1;
+}
+
+function tri(x1, y1, x2, y2, x3, y3, col) {
+  ctx.fillStyle = css(col);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3);
+  ctx.closePath(); ctx.fill();
+}
+
+// --- Draw ---
+function draw() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+
+  const trimax = 8;
+  let blackon = 0;
+  let curx = 0;
+  let curl = 0 + S.bgx;
+  if (S.bgx >= 640) S.bgx -= 640;
+  let curscale = 1, tempscale = 0, curw = 5;
+
+  if (S.on === 1 && S.bgalpha < 1) S.bgalpha += 0.02;
+  if (S.on === 0 && S.bgalpha > 0) S.bgalpha -= 0.02;
+
+  for (let i = 0; i < 16; i++) {
+    spritePart(curl, curw, 300, curx, -i, curscale, S.bgalpha);
+    tempscale = 1 + 0.5 * i;
+    curscale = Math.floor(tempscale);
+    curl += 5; if (curl >= 640) curl -= 640;
+    curw = 5;
+    curx += 5 * curscale - 5;
+  }
+  for (let i = 16; i > 0; i--) {
+    spritePart(curl, curw, 380, curx, -i, curscale, S.bgalpha);
+    tempscale = 1 + 0.5 * i;
+    if (tempscale < 1) tempscale = 1;
+    curscale = Math.ceil(tempscale);
+    curl += 5; if (curl >= 640) curl -= 640;
+    curw = 5;
+    curx += 5 * curscale - 5;
+  }
+
+  // User Event 0
+  let nx1, ny1, nx2, ny2, col;
+  const rad = d => d * Math.PI / 180;
+  function ev(i) {
+    const a1 = S.rot + (360 / trimax) * i, a2 = S.rot + (360 / trimax) * (i + 1);
+    nx1 = S.radius * Math.cos(rad(a1));
+    ny1 = -(S.radius / 2) * Math.sin(rad(a1));
+    nx2 = S.radius * Math.cos(rad(a2));
+    ny2 = -(S.radius / 2) * Math.sin(rad(a2));
+    if (ny1 <= 0) ny1 *= 0.6;
+    if (ny2 <= 0) ny2 *= 0.6;
+    if (blackon === 0) { col = dkblue; blackon = 1; }
+    else { blackon = 0; col = dkblue2; }
+  }
+  const { xcen, ycen } = S;
+
+  for (let i = 0; i < trimax; i++) {
+    ev(i);
+    tri(xcen, ycen, xcen + nx1, ycen + ny1, xcen + nx2, ycen + ny2, col);
+  }
+  for (let i = 0; i < 8; i++) {
+    ev(i);
+    if ((ny1 > 0 || ny2 > 0) && nx2 > nx1 - 48)
+      tri(xcen, ycen - 80, xcen + nx1 / 6, ycen + ny1 / 6, xcen + nx2 / 6, ycen + ny2 / 6, col);
+  }
+  for (let i = 8; i >= 0; i--) {
+    ev(i);
+    if (ny1 > 0 || ny2 > 0)
+      tri(xcen, ycen - 80, xcen + nx1 / 4, ycen + ny1 - 380, xcen + nx2 / 4, ycen + ny2 - 380, col);
+  }
+  for (let i = 0; i < trimax; i++) {
+    ev(i);
+    tri(xcen, ycen - 320, xcen + nx1, ycen + ny1 - 320, xcen + nx2, ycen + ny2 - 320, col);
+  }
+
+  if (S.on === 1) S.rotcounter += 1;
+  if (S.rotcounter >= S.rotfps && S.on === 1) {
+    if (S.rotspeed < 1) S.rotspeed += 0.1;
+    S.bgx += 1 * S.rotfps;
+    S.rot += 2.5 * S.rotfps * S.rotspeed;
+    S.rotcounter = 0;
+  }
+}
+
+function fit() {
+  const s = Math.max(innerWidth / W, innerHeight / H);
+  canvas.style.width = W * s + 'px';
+  canvas.style.height = H * s + 'px';
+}
+addEventListener('resize', fit); fit();
+
+const img = new Image();
+img.onload = () => {
+  bgTinted = makeTinted(img);
+  const STEP = 1000 / 30;
+  let acc = 0, last = performance.now();
+  function loop(now) {
+    acc += Math.min(now - last, 250); last = now;
+    if (acc >= STEP) { while (acc >= STEP) acc -= STEP; draw(); }
+    requestAnimationFrame(loop);
+  }
+  draw();
+  requestAnimationFrame(loop);
+};
+img.onerror = () => console.error('jevil/spr_carouselbg_0.png not found');
+img.src = 'jevil/spr_carouselbg_0.png';
+</script>
+</body>
+</html>

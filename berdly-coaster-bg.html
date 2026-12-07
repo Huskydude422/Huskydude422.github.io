@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berdly Coaster Background</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="640" height="480"></canvas>
+<script>
+const W = 640, H = 480;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+function fit() {
+  const s = Math.max(innerWidth / W, innerHeight / H);
+  canvas.style.width = W * s + 'px';
+  canvas.style.height = H * s + 'px';
+}
+addEventListener('resize', fit); fit();
+
+function load(srcs) {
+  return Promise.all(srcs.map(src => new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => { console.error('Missing ' + src); rej(src); };
+    im.src = src;
+  })));
+}
+
+// horizontally tiled sprite row, phase-aligned to xpos (like scr_draw_sprite_tiled_area)
+function tileRow(g, im, xpos, y, scale = 1, alpha = 1) {
+  const sw = im.width * scale, sh = im.height * scale;
+  let x = ((xpos % sw) + sw) % sw - sw;
+  g.globalAlpha = alpha;
+  for (; x < W; x += sw) g.drawImage(im, x, y, sw, sh);
+  g.globalAlpha = 1;
+}
+
+function run30(step, draw, prerun = 0) {
+  for (let i = 0; i < prerun; i++) step();
+  const STEP = 1000 / 30;
+  let acc = 0, last = performance.now();
+  draw();
+  (function loop(now) {
+    acc += Math.min(now - last, 250); last = now;
+    if (acc >= STEP) { while (acc >= STEP) { step(); acc -= STEP; } draw(); }
+    requestAnimationFrame(loop);
+  })(last);
+}
+
+// Port of obj_ch2_scene11a_bg during the coaster fight (looping = true, looptrack), 30 fps
+load([
+  'berdly/spr_cyber_coaster_bg_tile_0.png',
+  'berdly/spr_cyber_coaster_bg_cityscape_bg_0.png',
+  'berdly/spr_cyber_coaster_bg_cityscape_fg_0.png',
+  'berdly/bg_dw_city_coaster_track_fullwidth_0.png',
+  'berdly/spr_cyber_coaster_track_0.png',
+  'berdly/spr_cyber_coaster_bg_fountain_0.png',
+  'berdly/spr_cyber_coaster_bg_fountain_1.png',
+  'berdly/spr_cyber_coaster_bg_fountain_2.png',
+  'berdly/spr_cyber_coaster_bg_fountain_3.png',
+]).then(([tile, cityBg, cityFg, trackFull, track, ...fountain]) => {
+  // obj_looping_tiled_area instances (x_scale = y_scale = 1)
+  const L = {
+    city1:  { x: 0,   speed: -0.5 },   // cityscape_bg_1  (depth 1000400)
+    city2:  { x: 0,   speed: -1 },     // cityscape_bg_2  (depth 1000300)
+    coast:  { x: 815, speed: -15 },    // coaster_bg_1    (depth 1000200), y = 64
+    tracks: { x: 815, speed: -15 },    // coaster_track[0..2] (depth 1000100), y = 130 + 60i
+  };
+  let fountainIndex = 0;               // image_speed 0.125
+
+  function step() {
+    for (const k in L) L[k].x += L[k].speed;
+    fountainIndex = (fountainIndex + 0.125) % 4;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    // cityscape_bg_0: 40x40 tile filling the cityscape area (height 526)
+    for (let y = 0; y < cityBg.height; y += tile.height) {
+      const h = Math.min(tile.height, cityBg.height - y);
+      for (let x = 0; x < W; x += tile.width) ctx.drawImage(tile, 0, 0, tile.width, h, x, y, tile.width, h);
+    }
+    // fountain marker, follows the camera (fountain_active)
+    ctx.drawImage(fountain[Math.floor(fountainIndex)], 25, 0);
+    tileRow(ctx, cityBg, L.city1.x, 0);
+    tileRow(ctx, cityFg, L.city2.x, 0);
+    tileRow(ctx, trackFull, L.coast.x, 64);
+    for (let i = 0; i < 3; i++) tileRow(ctx, track, L.tracks.x, 130 + i * 60);
+  }
+
+  run30(step, draw);
+});
+</script>
+</body>
+</html>
