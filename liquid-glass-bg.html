@@ -2,11 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>
+// mobile detection by user agent (iPadOS reports itself as a Mac, so also check for touch)
+window.IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|Opera Mini|IEMobile/i.test(navigator.userAgent)
+  || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+// visible viewport size (accounts for mobile address bars / on-screen UI)
+window.vw = () => Math.round(window.visualViewport ? visualViewport.width : window.innerWidth);
+window.vh = () => Math.round(window.visualViewport ? visualViewport.height : window.innerHeight);
+window.onViewportChange = fn => {
+  addEventListener('resize', fn);
+  addEventListener('orientationchange', () => setTimeout(fn, 150));
+  if (window.visualViewport) visualViewport.addEventListener('resize', fn);
+};
+document.documentElement.classList.toggle('mobile', IS_MOBILE);
+</script>
 <title>Liquid Glass Background</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; }
+  html, body { height: 100%; height: 100dvh; overscroll-behavior: none; touch-action: none;
+               -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body { position: fixed; inset: 0; }
 </style>
 </head>
 <body>
@@ -54,7 +74,7 @@ vec3 normalAt(vec3 p) {
 }
 
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
   vec3 ro = vec3(0.0, 0.0, 5.0);
   vec3 rd = normalize(vec3(uv, -1.6));
 
@@ -120,14 +140,14 @@ const base = hsv(hue, 1.0, 1.0), light = hsv(hue, 0.45, 1.0);
 gl.uniform3f(gl.getUniformLocation(prog, 'uBase'), base[0], base[1], base[2]);
 gl.uniform3f(gl.getUniformLocation(prog, 'uLight'), light[0], light[1], light[2]);
 
-const SCALE = 0.75;   // render slightly below full resolution for speed
+const SCALE = IS_MOBILE ? 0.5 : 0.75;   // render slightly below full resolution for speed
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2) * SCALE;
-  canvas.width = Math.floor(innerWidth * dpr);
-  canvas.height = Math.floor(innerHeight * dpr);
+  canvas.width = Math.floor(vw() * dpr);
+  canvas.height = Math.floor(vh() * dpr);
   gl.viewport(0, 0, canvas.width, canvas.height);
 }
-addEventListener('resize', resize); resize();
+onViewportChange(resize); resize();
 
 const start = performance.now();
 (function frame(now) {
